@@ -15,10 +15,10 @@
 class Level {
 public:
     Level(Robot& player,
-          GameField& field,
-          std::unique_ptr<RobotFactory>&& factory,
-          std::vector<std::unique_ptr<Robot>>&& enemies,
-          std::vector<std::unique_ptr<Robot>>&& friends
+          std::unique_ptr<GameField> field,
+          std::unique_ptr<RobotFactory> factory,
+          std::vector<std::unique_ptr<Robot>> enemies,
+          std::vector<std::unique_ptr<Robot>> friends
         ); // constructor
 
     Level(const Level&) = delete; // copy constructor is forbidden (unique_ptr)
@@ -35,7 +35,7 @@ public:
     void EndPlayerTurn();
 
     const GameField& GetField() const {
-        return field_;
+        return *field_;
     }
 
     const std::vector<std::unique_ptr<Robot>>& GetEnemies() const {
@@ -98,14 +98,13 @@ private:
     std::unique_ptr<IStatus> RandomStatus();
     ItemKind RandomItemKind();
 
-    GameField& field_;
     Robot& player_;
-    std::vector<std::vector<bool>> explored_cells_;
+    std::unique_ptr<GameField> field_;
+    std::unique_ptr<RobotFactory> robotFactory_;
     std::vector<std::unique_ptr<Robot>> enemies_;
     std::vector<std::unique_ptr<Robot>> friends_;
-
-    std::unique_ptr<RobotFactory> robotFactory_;
-
+    
+    std::vector<std::vector<bool>> explored_cells_;
     std::vector<Item> inventory_;   // player
 };
 

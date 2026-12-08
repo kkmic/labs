@@ -6,10 +6,9 @@
 
 class IGame {
 public:
-    virtual ~IGame() = default;
+    virtual ~IGame() = 0;
 
     virtual Robot&                 getPlayer() = 0;
-    virtual GameField&             getField() = 0;
     virtual Level*                 nextLevel() = 0;
     virtual bool                   isFinished() = 0;
 };
@@ -20,20 +19,15 @@ class Game : public IGame {
 
 public:
     Game(T& levelGenerator): levelGenerator_(levelGenerator),
-                             field_(levelGenerator.GetFieldSize()),
-                             player_(levelGenerator.CreatePlayer()) {
-        player_->SetPosition(0, 0);
-    }
+                             player_(levelGenerator.CreatePlayer()) {}
 
-    virtual ~Game() = default;
+    ~Game() override = default;
 
     Robot&     getPlayer() override { return *player_; }
     Level*     nextLevel() override {
-        currentLevel_ = levelGenerator_.GenerateNextLevel(getPlayer(), getField());
+        currentLevel_ = levelGenerator_.GenerateNextLevel(getPlayer());
         return currentLevel_.get();
     }
-
-    GameField& getField() override { return field_; }
 
     bool isFinished() override {
         return !player_->IsAlive() || !currentLevel_ || currentLevel_->IsLevelComplete();
@@ -41,8 +35,6 @@ public:
 
 private:
     T& levelGenerator_;
-    
-    GameField field_;
     std::unique_ptr<Level> currentLevel_;
     std::unique_ptr<Robot> player_;
 };

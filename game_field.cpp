@@ -6,9 +6,9 @@
 constexpr int kMinSize = 5; // constexpr to define true constants(compile-time values)
 constexpr int kMaxSize = 50;
 
-GameField::GameField(std::pair<int, int> size) :
-    width_(std::clamp(size.first, kMinSize, kMaxSize)),
-    height_(std::clamp(size.second, kMinSize, kMaxSize))
+GameField::GameField(int width, int height) :
+    width_(std::clamp(width, kMinSize, kMaxSize)),
+    height_(std::clamp(height, kMinSize, kMaxSize))
 {
     
     cells_.resize(height_); // cells_[y][x]

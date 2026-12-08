@@ -11,7 +11,7 @@ class Robot;
 
 class GameField {
 public:
-    GameField(std::pair<int, int> size);
+    GameField(int width, int height);
 
     int GetWidth() const;
     int GetHeight() const;

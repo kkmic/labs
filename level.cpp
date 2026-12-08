@@ -8,11 +8,6 @@ constexpr int kMoveEnergyCost = 1;
 constexpr int kAttackEnergyCost = 2;
 
 // чем больше статусов, тем меньше вероятность
-constexpr int kChanceTwoStatuses = 10;   // 10% — two
-constexpr int kChanceOneStatus   = 15;   // 15% — one (at all 25%)
-constexpr int kBurningCellTurns  = 3;
-constexpr int kBurningCellDamage = 4;
-constexpr int kShieldCellAmount  = 15;
 
 // inventory
 constexpr int kItemHeal = 30;
@@ -21,17 +16,17 @@ constexpr int kItemAttackBonus = 5;
 constexpr int kAttackBoostTurns = 1;
 
 Level::Level(Robot& player,
-             GameField& field,
-             std::unique_ptr<RobotFactory>&& factory,
-             std::vector<std::unique_ptr<Robot>>&& enemies,
-             std::vector<std::unique_ptr<Robot>>&& friends) 
+             std::unique_ptr<GameField> field,
+             std::unique_ptr<RobotFactory> factory,
+             std::vector<std::unique_ptr<Robot>> enemies,
+             std::vector<std::unique_ptr<Robot>> friends) 
 : player_(player),
-  field_(field),
-  robotFactory_(std::move(factory)), 
+  field_(std::move(field)),
+  robotFactory_(std::move(factory)),
   enemies_(std::move(enemies)),
   friends_(std::move(enemies))
 {
-    explored_cells_.assign(field_.GetHeight(), std::vector<bool>(field_.GetWidth(), false));
+    explored_cells_.assign(field_->GetHeight(), std::vector<bool>(field_->GetWidth(), false));
     UpdateVisibility();
 }
 
@@ -97,7 +92,7 @@ void Level::ApplyInteraction(Robot& robot, int x, int y) {
 }
 
 bool Level::IsVisible(int x, int y) const {
-    if (!field_.IsInside(x, y)) return false;
+    if (!field_->IsInside(x, y)) return false;
 
     int r = player_.GetVisibilityRadius();
     int dx = std::abs(x - player_.GetX());
@@ -107,7 +102,7 @@ bool Level::IsVisible(int x, int y) const {
 }
 
 bool Level::IsExplored(int x, int y) const {
-    if (!field_.IsInside(x, y)) return false;
+    if (!field_->IsInside(x, y)) return false;
     return explored_cells_[y][x];
 }
 
@@ -118,7 +113,7 @@ void Level::UpdateVisibility() {
 
     for (int y = py - r; y <= py + r; y++) {
         for (int x = px - r; x <= px + r; x++) {
-            if (field_.IsInside(x, y)) {
+            if (field_->IsInside(x, y)) {
                 explored_cells_[y][x] = true;
             }
         }
@@ -126,14 +121,14 @@ void Level::UpdateVisibility() {
 }
 
 bool Level::TryMoveRobot(Robot& robot, int x, int y) {
-    if (!field_.IsPassable(x, y)) return false;
+    if (!field_->IsPassable(x, y)) return false;
     if (IsOccupiedExcept(x, y, &robot)) return false;
     if (robot.GetEnergy() < kMoveEnergyCost) return false;
     if (robot.IsMovementBlocked()) return false;   // slow
 
     robot.SetEnergy(robot.GetEnergy() - kMoveEnergyCost);
     robot.SetPosition(x, y);
-    field_.GetCell(x, y)->ApplyRandomStatusTo(robot);
+    field_->GetCell(x, y)->ApplyRandomStatusTo(robot);
     return true;
 }
 
@@ -181,7 +176,7 @@ void Level::StepPlayer(Direction direction) {
             case Direction::kRight: ++x; break;
         }
 
-        int cost = field_.GetPassCost(x, y);
+        int cost = field_->GetPassCost(x, y);
         if (cost > budget) break;
 
         if(!TryMovePlayer(x, y)) break;
@@ -212,7 +207,7 @@ void Level::StepEnemies() {
                 y += (dy > 0) ? 1 : -1;
             } else break;
 
-            int cost = field_.GetPassCost(x, y);
+            int cost = field_->GetPassCost(x, y);
             if (cost > budget) break;
 
             if (!TryMoveEnemy(*enemy, x, y)) break;
@@ -248,7 +243,7 @@ void Level::StepFriends() {
                 y += (dy > 0) ? 1 : -1;
             } else break;
 
-            int cost = field_.GetPassCost(x, y);
+            int cost = field_->GetPassCost(x, y);
             if (cost > budget) break;
 
             if (!TryMoveFriend(*friendRobot, x, y)) break;
@@ -311,16 +306,13 @@ void Level::GenerateEnemyFromFactory() {
                 int x = fx + dx;
                 int y = fy + dy;
     
-                if (!field_.IsInside(x, y)) continue;
+                if (!field_->IsInside(x, y)) continue;
                 if (robotFactory_->Occupies(x, y)) continue;
-                if (!field_.IsPassable(x, y)) continue; // walls
+                if (!field_->IsPassable(x, y)) continue; // walls
                 if (IsOccupiedExcept(x, y, nullptr)) continue; //anyone is excepted
     
-                std::string name = "Enemy_" + std::to_string(enemies_.size());
-    
-                auto new_enemy = std::make_unique<Robot>(name, 40, 40, 5, 30, 30, 0, 100, 3, 1);
+                auto new_enemy = robotFactory_->GenerateEnemy(enemies_.size());
                 new_enemy->SetPosition(x, y);
-                new_enemy->AddAbility((std::rand() % 2) ? AbilityKind::kHeal : AbilityKind::kTeleport);
                 enemies_.push_back(std::move(new_enemy));
                 return;
             }
@@ -338,10 +330,10 @@ std::vector<Robot*> Level::GetRobots() const { // for abilities
 }
 
 bool Level::TeleportRobot(Robot& robot, int x, int y) {
-    if (!field_.IsPassable(x, y)) return false;
+    if (!field_->IsPassable(x, y)) return false;
     if (IsOccupiedExcept(x, y, &robot)) return false;
     robot.SetPosition(x, y);
-    field_.GetCell(x, y)->ApplyRandomStatusTo(robot);
+    field_->GetCell(x, y)->ApplyRandomStatusTo(robot);
     if (&robot == &player_) UpdateVisibility();
     return true;
 }
