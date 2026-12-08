@@ -20,82 +20,19 @@ constexpr int kItemEnergyRegen = 20;
 constexpr int kItemAttackBonus = 5;
 constexpr int kAttackBoostTurns = 1;
 
-Level::Level(Robot& player, GameField& field) : player_(player), field_(field)
+Level::Level(Robot& player,
+             GameField& field,
+             std::unique_ptr<RobotFactory>&& factory,
+             std::vector<std::unique_ptr<Robot>>&& enemies,
+             std::vector<std::unique_ptr<Robot>>&& friends) 
+: player_(player),
+  field_(field),
+  robotFactory_(std::move(factory)), 
+  enemies_(std::move(enemies)),
+  friends_(std::move(enemies))
 {
     explored_cells_.assign(field_.GetHeight(), std::vector<bool>(field_.GetWidth(), false));
     UpdateVisibility();
-}
-
-void Level::Configure(AbilityKind start_ability) {
-    int fx = field_.GetWidth() / 2 - 1; // place of factory
-    int fy = field_.GetHeight() / 2 - 1;
-
-    for(int dy = 0; dy < 2; dy++) {
-        for(int dx = 0; dx < 2; dx++) {
-            field_.SetPassable(fx + dx, fy + dy, false);
-        }
-    }
-
-    robotFactory_ = std::make_unique<RobotFactory>(fx, fy, 5);
-
-    field_.SetPassable(1, 1, false); // walls
-    field_.SetPassable(2, 2, false);
-    field_.SetPassable(3, 1, false);
-    field_.SetPassable(4, 4, false);
-    field_.SetPassable(4, 5, false);
-    field_.SetPassable(10, 3, false);
-
-    field_.SetPassCost(5, 5, 3); // swamp (cost == 3)
-    field_.SetPassCost(6, 5, 3);
-    field_.SetPassCost(3, 10, 3);
-    field_.SetPassCost(2, 10, 3);
-    field_.SetPassCost(2, 11, 3);
-
-    field_.SetPassCost(8, 8, 2); // dirt (cost == 2)
-    field_.SetPassCost(9, 8, 2);
-    field_.SetPassCost(8, 9, 2);
-
-    GenerateEnemies(3);
-    GenerateFriends(1);
-
-    player_.AddAbility(start_ability);
-    GenerateCellStatuses();
-}
-
-void Level::GenerateEnemies(int count) {
-    int placed = 0;
-    for (int y = 0; y < field_.GetHeight() && placed < count; y++) {
-        for (int x = 0; x < field_.GetWidth() && placed < count; x++) {
-            if (!field_.IsPassable(x, y)) continue;
-            if (player_.GetX() == x && player_.GetY() == y) continue;
-            if (IsOccupiedExcept(x, y, nullptr)) continue;
-
-            auto enemy = std::make_unique<Robot>(
-                "Enemy" + std::to_string(placed), 40, 40, 5, 30, 30, 0, 100, 3, 1);
-            enemy->SetPosition(x, y);
-            // Heal or Teleport for enemy
-            enemy->AddAbility((std::rand() % 2) ? AbilityKind::kHeal : AbilityKind::kTeleport);
-            enemies_.push_back(std::move(enemy));
-            placed++;
-        }
-    }
-}
-
-void Level::GenerateFriends(int count) {
-    int placed = 0;
-    for (int y = 0; y < field_.GetHeight() && placed < count; y++) {
-        for (int x = 0; x < field_.GetWidth() && placed < count; x++) {
-            if (!field_.IsPassable(x, y)) continue;
-            if (player_.GetX() == x && player_.GetY() == y) continue;
-            if (IsOccupiedExcept(x, y, nullptr)) continue;
-
-            auto friend_ = std::make_unique<Robot>(
-                "Friend" + std::to_string(placed), 40, 40, 0, 20, 20, 0, 100, 1, 1);
-            friend_->SetPosition(x, y);
-            friends_.push_back(std::move(friend_));
-            placed++;
-        }
-    }
 }
 
 bool Level::IsOccupiedExcept(int x, int y, const Robot* except) const {
@@ -301,7 +238,7 @@ void Level::StepFriends() {
             int dy = playerY - y;
 
             if (std::abs(dx) + std::abs(dy) == 1) { // heals player
-                friendRobot->Interact(*player_, false);
+                friendRobot->Interact(player_, false);
                 break;
             }
 
@@ -394,7 +331,7 @@ void Level::GenerateEnemyFromFactory() {
 
 std::vector<Robot*> Level::GetRobots() const { // for abilities
     std::vector<Robot*> robots;
-    if (player_.IsAlive()) robots.push_back(player_.get());
+    if (player_.IsAlive()) robots.push_back(&player_);
     for (const auto& e : enemies_) if (e->IsAlive()) robots.push_back(e.get());
     for (const auto& f : friends_) if (f->IsAlive()) robots.push_back(f.get());
     return robots;
@@ -405,7 +342,7 @@ bool Level::TeleportRobot(Robot& robot, int x, int y) {
     if (IsOccupiedExcept(x, y, &robot)) return false;
     robot.SetPosition(x, y);
     field_.GetCell(x, y)->ApplyRandomStatusTo(robot);
-    if (&robot == player_.get()) UpdateVisibility();
+    if (&robot == &player_) UpdateVisibility();
     return true;
 }
 
@@ -436,34 +373,5 @@ ItemKind Level::RandomItemKind() {  // предметы = inventory = инвен
         case 0: return ItemKind::kHealthPotion;
         case 1: return ItemKind::kEnergyPotion;
         default: return ItemKind::kAttackBoost;     // ~33% — предмет
-    }
-}
-
-// statuses
-void Level::GenerateCellStatuses() {
-    for (int y = 0; y < field_.GetHeight(); ++y) {
-        for (int x = 0; x < field_.GetWidth(); ++x) {
-            if (!field_.IsPassable(x, y)) continue;
-            int roll = std::rand() % 100;
-            if (roll < kChanceTwoStatuses) {
-                // 10% — два статуса
-                field_.AddStatusToCell(x, y, RandomStatus());
-                field_.AddStatusToCell(x, y, RandomStatus());
-            } else if (roll < kChanceTwoStatuses + kChanceOneStatus) {
-                // 15% — один статус
-                field_.AddStatusToCell(x, y, RandomStatus());
-            }
-            // остальные 75% — без статусов
-        }
-    }
-}
-
-std::unique_ptr<IStatus> Level::RandomStatus() {
-    switch (std::rand() % 5) {
-        case 0: return CreateSlowStatus();
-        case 1: return CreateOverloadStatus();
-        case 2: return CreateBurningStatus(kBurningCellTurns, kBurningCellDamage);
-        case 3: return CreateShieldStatus(kShieldCellAmount);
-        default: return CreateItemPickupStatus();   // 20% — предмет (всего 5 шт. => 5*20=100)
     }
 }

@@ -11,8 +11,9 @@ int main() {
     for (auto level = game->nextLevel(); level && !game->isFinished(); level = game->nextLevel()) {
         ConsoleRenderer renderer(*level);
         auto& player = game->getPlayer();
+        auto ability = renderer.ChooseAbility(player, false);
 
-        level->ConfigureDemo(renderer.ChooseAbility(player, false));
+        level->ConfigureDemo();
         bool ability_failed = false;
     }
 

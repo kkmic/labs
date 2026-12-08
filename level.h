@@ -12,10 +12,14 @@
 #include "robot.h"
 #include "robot_factory.h"
 #include "status.h"
-
 class Level {
 public:
-    Level(Robot& player, GameField& field); // constructor
+    Level(Robot& player,
+          GameField& field,
+          std::unique_ptr<RobotFactory>&& factory,
+          std::vector<std::unique_ptr<Robot>>&& enemies,
+          std::vector<std::unique_ptr<Robot>>&& friends
+        ); // constructor
 
     Level(const Level&) = delete; // copy constructor is forbidden (unique_ptr)
     Level& operator=(const Level&) = delete; // copy operator is forbidden
@@ -73,9 +77,6 @@ public:
     bool UseItem(std::size_t index);
 
 private:
-    void GenerateEnemies(int count);
-    void GenerateFriends(int count);
-
     void StepPlayer(Direction direction);
     void StepEnemies();
     void StepFriends();
