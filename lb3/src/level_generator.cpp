@@ -140,8 +140,8 @@ std::unique_ptr<IStatus> FileLevelGenerator::LoadStatus(const json& data) {
 }
 
 
-std::unique_ptr<Level>FileLevelGenerator::GenerateNextLevel(Robot& player) {
-    if (static_cast<std::size_t>(generatedLevel_) >= levels_.size()) {
+std::unique_ptr<Level> FileLevelGenerator::GenerateNextLevel(Robot& player) {
+    if (generatedLevel_ >= levels_.size()) {
         return nullptr;
     }
     // no copy json object
@@ -159,7 +159,6 @@ std::unique_ptr<Level>FileLevelGenerator::GenerateNextLevel(Robot& player) {
     LoadTerrain(field.get(), data.at("walls"), 0);
     LoadTerrain(field.get(), data.at("swamps"), 3);
     LoadTerrain(field.get(), data.at("dirt"), 2);
-
 
     const auto& factoryData = data.at("factory");
 
@@ -247,22 +246,14 @@ std::unique_ptr<Level>FileLevelGenerator::GenerateNextLevel(Robot& player) {
 
     player.SetPosition(px, py);
 
-    try {
-        auto level = std::make_unique<Level>(
-            player,
-            std::move(field),
-            std::move(factory),
-            std::move(enemies),
-            std::move(friends)
-        );
+    auto level = std::make_unique<Level>(
+        player,
+        std::move(field),
+        std::move(factory),
+        std::move(enemies),
+        std::move(friends)
+    );
 
-        generatedLevel_++;
-
-        return level;
-
-    } catch (...) { // => return old coords
-        player.SetPosition(oldX, oldY); 
-        throw;
-    }
-
+    generatedLevel_++;
+    return level;
 }

@@ -8,14 +8,11 @@
 #include <cstdlib>
 #include <ctime>
 
-using MRG = RandomLevelGenerator<5>;
-
 int main() {
     std::srand(static_cast<unsigned int>(std::time(nullptr))); // изменяем все последующ. вызовы std::rand()
 
-    MRG generator;
-    // std::unique_ptr<IGame> game = std::make_unique<Game<MRG>>(generator);
-    Game<MRG> game(generator);
+    RandomLevelGenerator<5> generator;
+    Game game(&generator);
 
     // FileLevelGenerator fg("");
     // game = std::make_unique<Game<FileLevelGenerator>>(fg);

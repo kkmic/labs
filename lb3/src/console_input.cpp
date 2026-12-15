@@ -95,7 +95,7 @@ char ConsoleInput::ReadKey() {
     return command;
 }
 
-AbilityKind ConsoleInput::ChooseAbility(const Robot& robot,bool rank_up, const ConsoleRenderer& renderer) {
+AbilityKind ConsoleInput::ChooseAbility(const Robot& robot, bool rank_up, const ConsoleRenderer& renderer) {
     
     bool selected = false;
     AbilityKind selected_kind{};

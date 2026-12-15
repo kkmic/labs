@@ -4,11 +4,8 @@
 #include "level_generator.h"
 #include "game_field.h"
 
-#include <type_traits>
 #include <optional>
-#include <stdexcept>
 #include <memory>
-#include <utility>
 
 
 enum class GameStatus {
@@ -19,110 +16,34 @@ enum class GameStatus {
     kDefeat // проигрыш
 };
 
-// интерфейс Game
-class IGame { // RandomLevelGenerator, FileLevelGenerator, IndefiniteLevelGenerator - разные типы
+class Game {
 public:
-    virtual ~IGame() = default;
+    Game(LevelGenerator* levelGenerator);
+    virtual ~Game() = default;
 
-    virtual Robot&  getPlayer() = 0;
-    virtual Level*  getCurrentLevel() = 0; // (не ссылка)до начала игры текущ. уровня может не существ. (null)
-    virtual Level*  nextLevel() = 0;
-
-    virtual GameStatus getStatus() const = 0;
-    virtual std::size_t getLevelNumber() const = 0;
-
-    virtual std::optional<std::size_t>getTotalLevels() const = 0; // for infinity
-
-    // virtual bool    isFinished() = 0;
-    bool isFinished() const {
-        const auto status = getStatus();
-
-        return status == GameStatus::kVictory || status == GameStatus::kDefeat;
-    }
-};
-
-template <typename T>
-class Game : public IGame {
-    static_assert(std::is_base_of_v<LevelGenerator, T>, "T must derive from LevelGenerator");
-
-public:
-    Game(T& levelGenerator): levelGenerator_(levelGenerator),
-                             player_(levelGenerator.CreatePlayer()) {}
-
-    ~Game() override = default;
-
-    Robot&  getPlayer() override {return *player_;}
-    Level*  getCurrentLevel() override {
-        return currentLevel_.get();
-    }
-
-    GameStatus getStatus() const override {
-        if (!player_->IsAlive()) {
-            return GameStatus::kDefeat;
-        }
-
-        if (!currentLevel_) {
-            return GameStatus::kReady;
-        }
-
-        if (!currentLevel_->IsLevelComplete()) {
-            return GameStatus::kRunning;
-        }
-
-        const auto total = getTotalLevels();
-
-        if (total && levelNumber_ >= *total) {
-            return GameStatus::kVictory;
-        }
-
-        return GameStatus::kLevelComplete;
-    }
+    Robot&  getPlayer();
+    GameStatus getStatus() const;
+    int getLevelNumber() const;
+    std::optional<int> getTotalLevels() const;
     
-    std::size_t getLevelNumber() const override {
-        return levelNumber_;
-    }
-
-    std::optional<std::size_t> getTotalLevels() const override {
-        return levelGenerator_.GetTotalLevels();
-    }
-    
-    Level* nextLevel() override {
-        const auto status = getStatus();
-        if (status != GameStatus::kReady && status != GameStatus::kLevelComplete) {
-            return nullptr;
-        }
-        auto next = levelGenerator_.GenerateNextLevel(getPlayer());
-        
-        if (!next) {
-            throw std::runtime_error("Level generation failed");
-        }
-        if (status == GameStatus::kLevelComplete) {
-            player_->ClearStatuses();
-            player_->SetEnergy(player_->GetMaxEnergy());
-        }
-        currentLevel_ = std::move(next);
-
-        levelNumber_++;
-        return currentLevel_.get();
-    }
+    Level* nextLevel();
+    bool isFinished() const;
 
     template<typename Input, typename Renderer>
     void Run(Input& input) {
-        auto& player = getPlayer();
-
         for (auto level = nextLevel(); level && !isFinished(); level = nextLevel()) {
 
             Renderer renderer(*level);
 
             if (getLevelNumber() == 1) { // start(first level) ability choosing
-                auto ability = input.ChooseAbility(player, false, renderer);
-                player.AddAbility(ability);
+                auto ability = input.ChooseAbility(*player_, false, renderer);
+                player_->AddAbility(ability);
             }
 
             bool ability_failed = false;
 
-            for (int lastRank = player.GetRank();
-                player.IsAlive() && !level->IsLevelComplete();) {
+            for (int lastRank = player_->GetRank();
+                player_->IsAlive() && !level->IsLevelComplete();) {
 
                 renderer.Render(
                     getLevelNumber(),
@@ -150,12 +71,12 @@ public:
                     ability_failed = !cmd->IsSuccessful();
                 }
 
-                while (lastRank < player.GetRank()) {
+                while (lastRank < player_->GetRank()) {
                     bool hasUpgradable =
-                        player.GetAbilities().size() < 4;
+                        player_->GetAbilities().size() < 4;
 
                     if (!hasUpgradable) {
-                        for (const auto& ability : player.GetAbilities()) {
+                        for (const auto& ability : player_->GetAbilities()) {
                             if (ability->IsUpgradable()) {
                                 hasUpgradable = true;
                                 break;
@@ -165,33 +86,27 @@ public:
 
                     if (hasUpgradable) {
                         AbilityKind kind =
-                            input.ChooseAbility(player, true, renderer);
+                            input.ChooseAbility(*player_, true, renderer);
 
-                        if (player.HasAbility(kind))
-                            player.UpgradeAbility(kind);
+                        if (player_->HasAbility(kind))
+                            player_->UpgradeAbility(kind);
                         else
-                            player.AddAbility(kind);
+                            player_->AddAbility(kind);
                     }
 
                     lastRank++;
                 }
             }
 
-            renderer.Render(
-                getLevelNumber(), 
-                getTotalLevels(), 
-                input.GetControls()
-            );
+            renderer.Render(getLevelNumber(), getTotalLevels(), input.GetControls());
         }
     }
 
 private:
-    T& levelGenerator_;
-    // std::unique_ptr<T> levelGenerator_;
+    LevelGenerator* levelGenerator_;
     std::unique_ptr<Robot> player_;
     std::unique_ptr<Level> currentLevel_;
-
-    std::size_t levelNumber_ = 0;
+    int levelNumber_ = 0;
 };
 
 

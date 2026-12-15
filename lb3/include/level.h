@@ -15,10 +15,10 @@
 class Level {
 public:
     Level(Robot& player,
-          std::unique_ptr<GameField> field,
-          std::unique_ptr<RobotFactory> factory,
-          std::vector<std::unique_ptr<Robot>> enemies,
-          std::vector<std::unique_ptr<Robot>> friends
+          std::unique_ptr<GameField>&& field,
+          std::unique_ptr<RobotFactory>&& factory,
+          std::vector<std::unique_ptr<Robot>>&& enemies,
+          std::vector<std::unique_ptr<Robot>>&& friends
         ); // constructor
 
     Level(const Level&) = delete; // copy constructor is forbidden (unique_ptr)

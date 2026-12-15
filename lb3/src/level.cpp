@@ -16,10 +16,10 @@ constexpr int kItemAttackBonus = 5;
 constexpr int kAttackBoostTurns = 1;
 
 Level::Level(Robot& player,
-             std::unique_ptr<GameField> field,
-             std::unique_ptr<RobotFactory> factory,
-             std::vector<std::unique_ptr<Robot>> enemies,
-             std::vector<std::unique_ptr<Robot>> friends) 
+             std::unique_ptr<GameField>&& field,
+             std::unique_ptr<RobotFactory>&& factory,
+             std::vector<std::unique_ptr<Robot>>&& enemies,
+             std::vector<std::unique_ptr<Robot>>&& friends)
 : player_(player),
   field_(std::move(field)),
   robotFactory_(std::move(factory)),

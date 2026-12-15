@@ -37,10 +37,8 @@ public:
     virtual ~LevelGenerator() = default;
 
     std::unique_ptr<Robot> CreatePlayer() { return std::make_unique<Robot>("Player", 100, 100, 10, 40, 50, 0, 100, 3, 2); }
-
     virtual std::unique_ptr<Level> GenerateNextLevel(Robot& player) = 0;
-
-    virtual std::optional<std::size_t>GetTotalLevels() const = 0;
+    virtual std::optional<std::size_t> GetTotalLevels() const = 0;
 protected:
     bool IsOccupied(const std::vector<std::unique_ptr<Robot>>& robots, int x, int y) {
         for (const auto& robot : robots) {
@@ -55,7 +53,7 @@ class RandomLevelGenerator : public LevelGenerator {
     // static_assert(N > 0, "Level count must be positive");
 public:
     RandomLevelGenerator() = default;
-    virtual ~RandomLevelGenerator() = default;
+    ~RandomLevelGenerator() override = default;
 
     // No copy, no move. Just work with instance reference or pointer
     RandomLevelGenerator(const RandomLevelGenerator&) = delete;
@@ -101,21 +99,16 @@ public:
 
             GenerateCellStatuses(field.get());
 
-            auto factory = std::make_unique<RobotFactory>(fx, fy, 5, 
-                                                          std::min(generatedLevel_, kMaxRobotDifficulty));
-            auto enemies = Generate(player, field.get(), 3, [&factory](int placed) { 
-                return factory->GenerateEnemy(placed);
-            }, 
-            [](int, int) { 
-                return false; 
-            });
+            auto factory = std::make_unique<RobotFactory>(fx, fy, 5, std::min(generatedLevel_, kMaxRobotDifficulty));
+            auto enemies = Generate(player, field.get(), 3,
+                [&factory](int placed) {  return factory->GenerateEnemy(placed); }, 
+                [](int, int) { return false; }
+            );
 
-            auto friends = Generate(player, field.get(), 1, [&factory](int placed) {
-                return factory->GenerateFriend(placed);
-            },
-            [&](int x, int y) { 
-                return IsOccupied(enemies, x, y);
-            });
+            auto friends = Generate(player, field.get(), 1, 
+                [&factory](int placed) { return factory->GenerateFriend(placed); },
+                [&](int x, int y) { return IsOccupied(enemies, x, y); }
+            );
 
             
             auto level = std::make_unique<Level>(player,
@@ -128,7 +121,7 @@ public:
 
             return level;
 
-            } else {
+        } else {
             return nullptr;
         }
     }
@@ -223,7 +216,9 @@ private:
 
             if (cost == 0) { // wall
                 field->SetPassable(x, y, false);
-            } else field->SetPassCost(x, y, cost);
+            } else {
+                field->SetPassCost(x, y, cost);
+            }
 
             placed++;
         }
@@ -233,7 +228,7 @@ private:
 class FileLevelGenerator : public LevelGenerator {
 public:
     FileLevelGenerator(const std::string& fileName);
-    virtual ~FileLevelGenerator() = default;
+    ~FileLevelGenerator() override = default;
 
     // No copy, no move. Just work with instance reference or pointer
     FileLevelGenerator(const FileLevelGenerator&) = delete;

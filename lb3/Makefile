@@ -4,6 +4,7 @@ CXXFLAGS = -std=c++17 -Wall -Wextra -g -Iinclude
 
 SOURCES = main.cpp \
           cell.cpp \
+          game.cpp \
           game_field.cpp \
           robot.cpp \
           robot_factory.cpp \
